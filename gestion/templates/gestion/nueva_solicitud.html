@@ -1,0 +1,103 @@
+{% extends 'gestion/base.html' %}
+{% block content %}
+<div class="card shadow-sm border-0 mx-auto" style="max-width: 960px;">
+    <div class="card-header text-white fw-semibold" style="background:#0b2471;">
+        Nueva Solicitud de Salida a Terreno
+    </div>
+    <div class="card-body p-4">
+        {% if error %}
+        <div class="alert alert-danger">{{ error }}</div>
+        {% endif %}
+        <form method="post" enctype="multipart/form-data" id="form-solicitud">
+            {% csrf_token %}
+            <input type="hidden" name="alumnos_json" id="alumnos_json" value="[]">
+
+            <div class="row g-3 mb-3">
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Profesor Responsable</label>
+                    <input type="text" class="form-control bg-light" value="{{ docente.nombre_completo }}" readonly>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Nombre de la Salida</label>
+                    <input type="text" name="nombre_salida" class="form-control" placeholder="Ej: Visita Museo Regional" required>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Curso</label>
+                    <input type="text" name="curso" class="form-control" value="2° Medio A" required>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Destino</label>
+                    <input type="text" name="destino" class="form-control" placeholder="Ej: Valle de Azapa" required>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Fecha de Salida</label>
+                    <input type="date" name="fecha_pedida" value="{{ fecha_pre }}" class="form-control" required>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Hora Inicio</label>
+                    <input type="time" name="horario_inicio" value="09:00" class="form-control" required>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Hora Término</label>
+                    <input type="time" name="horario_fin" value="13:00" class="form-control" required>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Cant. Profesores</label>
+                    <input type="number" name="cant_profesores" value="1" min="1" class="form-control" required>
+                </div>
+                <div class="col-12">
+                    <label class="form-label fw-semibold">Propósito Pedagógico</label>
+                    <textarea name="proposito" rows="2" class="form-control"></textarea>
+                </div>
+            </div>
+
+            <hr>
+            <h6 class="fw-bold">Nómina de Estudiantes Participantes</h6>
+            <div class="row g-2 mb-2">
+                <div class="col-md-5">
+                    <input type="text" id="al_nombre" class="form-control form-control-sm" placeholder="Nombre completo alumno">
+                </div>
+                <div class="col-md-4">
+                    <input type="text" id="al_rut" class="form-control form-control-sm" placeholder="RUT (ej: 21.456.789-0)">
+                </div>
+                <div class="col-md-3">
+                    <button type="button" class="btn btn-outline-primary btn-sm w-100" onclick="agregarAlumno()">+ Agregar Alumno</button>
+                </div>
+            </div>
+            <ul class="list-group mb-3" id="lista-alumnos"></ul>
+
+            <div class="mb-4">
+                <label class="form-label fw-semibold">Planificación Adjunta (.docx)</label>
+                <input type="file" name="archivo_planificacion" accept=".docx" class="form-control">
+            </div>
+
+            <div class="d-flex justify-content-end gap-2">
+                <a href="{% url 'calendario' %}" class="btn btn-secondary">Cancelar</a>
+                <button type="submit" class="btn btn-primary">Enviar Solicitud</button>
+            </div>
+        </form>
+    </div>
+</div>
+<script>
+let alumnos = [];
+function agregarAlumno() {
+    const nombre = document.getElementById('al_nombre').value.trim();
+    const rut = document.getElementById('al_rut').value.trim();
+    if (!nombre || !rut) return;
+    alumnos.push({ nombre, rut });
+    document.getElementById('al_nombre').value = '';
+    document.getElementById('al_rut').value = '';
+    renderAlumnos();
+}
+function renderAlumnos() {
+    document.getElementById('alumnos_json').value = JSON.stringify(alumnos);
+    const ul = document.getElementById('lista-alumnos');
+    ul.innerHTML = alumnos.map((a, i) => `
+        <li class="list-group-item d-flex justify-content-between py-1">
+            <span>${a.nombre} — <strong>${a.rut}</strong></span>
+            <button type="button" class="btn btn-sm btn-link text-danger p-0" onclick="alumnos.splice(${i},1);renderAlumnos()">Quitar</button>
+        </li>
+    `).join('');
+}
+</script>
+{% endblock %}
