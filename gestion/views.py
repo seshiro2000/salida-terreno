@@ -11,6 +11,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from docx import Document
+from .oficio import generar_oficio
 
 from .models import CalendarioDia, SolicitudSalida, AlumnoParticipante
 from .serializers import CalendarioDiaSerializer, SolicitudSalidaSerializer
@@ -178,23 +179,13 @@ def exportar_oficio_docx(request, pk):
         return HttpResponseForbidden('No autorizado.')
     sol = get_object_or_404(SolicitudSalida, pk=pk)
 
-    doc = Document()
-    doc.add_heading('OFICIO CONDUCTOR - SALIDA A TERRENO', level=1)
-    doc.add_paragraph(f"Folio: {sol.folio}")
-    doc.add_paragraph(f"Actividad: {sol.nombre_salida} ({sol.curso})")
-    doc.add_paragraph(f"Docente a cargo: {sol.docente_a_cargo}")
-    doc.add_paragraph(f"Fecha y Horario: {sol.fecha_pedida.strftime('%d/%m/%Y')} | {sol.horario_inicio} - {sol.horario_fin}")
-    doc.add_paragraph(f"Destino: {sol.destino}")
-    doc.add_paragraph(f"Transporte Tramitado: {'SÍ' if sol.estado_transporte else 'PENDIENTE'}")
-    doc.add_heading('Nómina de Estudiantes Participantes', level=2)
-    for idx, al in enumerate(sol.alumnos.all(), start=1):
-        doc.add_paragraph(f"{idx}. {al.nombre_alumno} — RUT: {al.rut_alumno}")
+    numero_ord = ''.join(ch for ch in request.GET.get('ord', '') if ch.isalnum() or ch in '-.')[:12]
+    perfil = getattr(request.user, 'perfil_secretaria', None)
+    nombre_secretaria = perfil.nombre_completo if perfil else request.user.get_full_name()
 
-    buffer = io.BytesIO()
-    doc.save(buffer)
-    buffer.seek(0)
+    contenido = generar_oficio(sol, numero_ord, nombre_secretaria)
     response = HttpResponse(
-        buffer.getvalue(),
+        contenido,
         content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document'
     )
     response['Content-Disposition'] = f'attachment; filename="Oficio_{sol.folio}.docx"'
