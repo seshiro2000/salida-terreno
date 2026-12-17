@@ -5,6 +5,12 @@
         Nueva Solicitud de Salida a Terreno
     </div>
     <div class="card-body p-4">
+        {% if dia_lleno %}
+        <div class="alert alert-danger">
+            La fecha {{ fecha_pre }} ya tiene el cupo completo (2/2) y no admite nuevas solicitudes.
+        </div>
+        <a href="{% url 'calendario' %}" class="btn btn-primary">Volver al calendario</a>
+        {% else %}
         {% if error %}
         <div class="alert alert-danger">{{ error }}</div>
         {% endif %}
@@ -76,6 +82,7 @@
                 <button type="submit" class="btn btn-primary">Enviar Solicitud</button>
             </div>
         </form>
+        {% endif %}
     </div>
 </div>
 <script>

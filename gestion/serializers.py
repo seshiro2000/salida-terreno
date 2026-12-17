@@ -26,10 +26,10 @@ class SolicitudSalidaSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'folio', 'nombre_salida', 'curso', 'docente_a_cargo',
             'fecha_pedida', 'destino', 'proposito', 'horario_inicio', 'horario_fin',
-            'cant_profesores', 'cant_alumnos', 'archivo_planificacion',
+            'cant_profesores', 'cant_alumnos', 'archivo_nombre',
             'estado_solicitud', 'estado_display', 'estado_transporte', 'alumnos'
         ]
-        read_only_fields = ['folio']
+        read_only_fields = ['folio', 'archivo_nombre']
 
     def create(self, validated_data):
         alumnos_data = validated_data.pop('alumnos', [])

@@ -99,15 +99,19 @@ class SolicitudSalida(models.Model):
     horario_fin = models.TimeField(default='13:00')
     cant_profesores = models.PositiveIntegerField(default=1)
     cant_alumnos = models.PositiveIntegerField(default=0)
-    archivo_planificacion = models.FileField(
-        upload_to='planificaciones/%Y/', validators=[validar_docx], blank=True, null=True
-    )
+    # El .docx se guarda en la base de datos (no en disco) porque el disco de Render es efímero.
+    archivo_nombre = models.CharField(max_length=255, blank=True)
+    archivo_contenido = models.BinaryField(blank=True, null=True, editable=False)
     estado_solicitud = models.CharField(max_length=20, choices=ESTADOS, default='EN_PROCESO')
     estado_transporte = models.BooleanField(default=False)
     creada_en = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ['-fecha_pedida', '-id']
+
+    @property
+    def tiene_archivo(self):
+        return bool(self.archivo_nombre)
 
     def save(self, *args, **kwargs):
         if not self.folio:

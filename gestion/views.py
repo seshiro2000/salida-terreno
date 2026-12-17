@@ -4,7 +4,7 @@ from datetime import date
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
-from django.http import HttpResponse, HttpResponseForbidden
+from django.http import HttpResponse, HttpResponseForbidden, Http404
 from django.db import transaction
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
@@ -57,6 +57,18 @@ def nueva_solicitud_view(request):
     error = None
     fecha_pre = request.GET.get('fecha', '')
 
+    if request.method == 'GET' and fecha_pre:
+        try:
+            dia_pre = CalendarioDia.objects.filter(fecha=date.fromisoformat(fecha_pre)).first()
+        except ValueError:
+            dia_pre = None
+        if dia_pre and (dia_pre.esta_bloqueado or dia_pre.cantidad_salidas >= 2):
+            return render(request, 'gestion/nueva_solicitud.html', {
+                'docente': docente,
+                'fecha_pre': fecha_pre,
+                'dia_lleno': True,
+            })
+
     if request.method == 'POST':
         fecha_str = request.POST.get('fecha_pedida')
         nombre_salida = request.POST.get('nombre_salida', '').strip()
@@ -72,8 +84,15 @@ def nueva_solicitud_view(request):
         try:
             fecha_obj = date.fromisoformat(fecha_str)
             alumnos_list = json.loads(alumnos_raw)
-            if archivo and not archivo.name.lower().endswith('.docx'):
-                raise ValueError('El archivo de planificación debe ser formato .docx')
+            archivo_bytes = None
+            if archivo:
+                if not archivo.name.lower().endswith('.docx'):
+                    raise ValueError('El archivo de planificación debe ser formato .docx')
+                if archivo.size > 5 * 1024 * 1024:
+                    raise ValueError('El archivo de planificación no puede superar los 5 MB.')
+                archivo_bytes = archivo.read()
+                if not archivo_bytes.startswith(b'PK'):
+                    raise ValueError('El archivo no es un documento Word (.docx) válido.')
 
             with transaction.atomic():
                 dia, _ = CalendarioDia.objects.select_for_update().get_or_create(fecha=fecha_obj)
@@ -93,7 +112,8 @@ def nueva_solicitud_view(request):
                     horario_fin=horario_fin,
                     cant_profesores=cant_profesores,
                     cant_alumnos=len(alumnos_list),
-                    archivo_planificacion=archivo,
+                    archivo_nombre=archivo.name[:255] if archivo else '',
+                    archivo_contenido=archivo_bytes,
                 )
                 for item in alumnos_list:
                     if item.get('nombre') and item.get('rut'):
@@ -133,6 +153,23 @@ def panel_secretaria_view(request):
         'estado_sel': estado,
         'q': q,
     })
+
+
+@login_required
+def descargar_planificacion(request, pk):
+    sol = get_object_or_404(SolicitudSalida, pk=pk)
+    es_dueno = hasattr(request.user, 'perfil_docente') and sol.docente_id == request.user.perfil_docente.id
+    if not (request.user.es_secretaria() or es_dueno):
+        return HttpResponseForbidden('No autorizado.')
+    if not sol.archivo_contenido:
+        raise Http404('Esta solicitud no tiene archivo de planificación.')
+    response = HttpResponse(
+        bytes(sol.archivo_contenido),
+        content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    )
+    nombre = sol.archivo_nombre.replace('"', '') or f'Planificacion_{sol.folio}.docx'
+    response['Content-Disposition'] = f'attachment; filename="{nombre}"'
+    return response
 
 
 @login_required
