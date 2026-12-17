@@ -1,5 +1,16 @@
 document.addEventListener('DOMContentLoaded', function () {
     const calendarEl = document.getElementById('calendar');
+
+    // Estilos de la barra de cupos (vista C)
+    const estilo = document.createElement('style');
+    estilo.textContent = `
+        #calendar .fc-daygrid-event { background: none !important; border: none !important; padding: 0 !important; margin: 2px 3px 0 !important; }
+        .cal-barra { width: 100%; display: flex; flex-direction: column; gap: 3px; }
+        .cal-track { height: 8px; border-radius: 4px; background: #dcfce7; overflow: hidden; }
+        .cal-fill { height: 100%; border-radius: 4px; }
+        .cal-texto { font-size: 11px; font-weight: 500; text-align: center; }
+    `;
+    document.head.appendChild(estilo);
     const detalleEl = document.getElementById('detalle-dia');
 
     function claseEstado(estado) {
@@ -42,6 +53,18 @@ document.addEventListener('DOMContentLoaded', function () {
     const calendar = new FullCalendar.Calendar(calendarEl, {
         initialView: 'dayGridMonth',
         locale: 'es',
+        buttonText: { today: 'Hoy', month: 'Mes', week: 'Semana', day: 'Día', list: 'Lista' },
+        eventContent: function (arg) {
+            const ocupados = 2 - arg.event.extendedProps.cupos_disponibles;
+            let ancho = ocupados * 50, color = '#dc3545', colorTexto = '#842029', texto = 'Completo 2/2';
+            if (ocupados === 0) { ancho = 0; color = 'transparent'; colorTexto = '#166534'; texto = 'Disponible'; }
+            if (ocupados === 1) { color = '#f59e0b'; colorTexto = '#854d0e'; texto = '1 cupo libre'; }
+            return { html: `
+                <div class="cal-barra">
+                    <div class="cal-track"><div class="cal-fill" style="width:${ancho}%;background:${color}"></div></div>
+                    <div class="cal-texto" style="color:${colorTexto}">${texto}</div>
+                </div>` };
+        },
         firstDay: 1,
         height: 620,
         events: '/api/calendario/eventos/',
