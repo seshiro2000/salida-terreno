@@ -1,6 +1,6 @@
 import io
 import json
-from datetime import date
+from datetime import date, timedelta
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
@@ -208,10 +208,24 @@ class CalendarioViewSet(viewsets.ReadOnlyModelViewSet):
 
     @action(detail=False, methods=['get'])
     def eventos(self, request):
-        dias = CalendarioDia.objects.prefetch_related('solicitudes').all()
+        dias_bd = {d.fecha: d for d in CalendarioDia.objects.prefetch_related('solicitudes')}
+
+        # FullCalendar envía el rango visible en ?start=...&end=...
+        try:
+            inicio = date.fromisoformat(request.query_params.get('start', '')[:10])
+            fin = date.fromisoformat(request.query_params.get('end', '')[:10])
+        except ValueError:
+            inicio = fin = None
+
+        fechas = set(dias_bd)
+        if inicio and fin:
+            total = min((fin - inicio).days, 62)
+            fechas |= {inicio + timedelta(days=i) for i in range(total)}
+
         eventos = []
-        for d in dias:
-            activas = [s for s in d.solicitudes.all() if s.estado_solicitud != 'RECHAZADO']
+        for fecha in sorted(fechas):
+            d = dias_bd.get(fecha)
+            activas = [s for s in d.solicitudes.all() if s.estado_solicitud != 'RECHAZADO'] if d else []
             if len(activas) >= 2:
                 color = '#dc3545'
                 titulo = 'Completo (2/2)'
@@ -223,9 +237,9 @@ class CalendarioViewSet(viewsets.ReadOnlyModelViewSet):
                 titulo = 'Disponible'
 
             eventos.append({
-                'id': d.id,
+                'id': d.id if d else f'libre-{fecha.isoformat()}',
                 'title': titulo,
-                'start': d.fecha.isoformat(),
+                'start': fecha.isoformat(),
                 'color': color,
                 'extendedProps': {
                     'cupos_disponibles': max(0, 2 - len(activas)),
